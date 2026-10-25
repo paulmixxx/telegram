@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Приватная зависимость paulmixxx/outbound-http: {"github-oauth": {"github.com": "<токен>"}}
+env:
+  COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+
+jobs:
+  check:
+    name: PHP ${{ matrix.php }} ${{ matrix.deps }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+        deps: ['highest']
+        include:
+          - php: '8.4'
+            deps: 'lowest'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: ${{ matrix.deps }}
+
+      - run: composer validate --strict
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
+        if: matrix.deps == 'highest'
+      - run: vendor/bin/phpstan analyse --memory-limit=512M
+        if: matrix.deps == 'highest'
+      - run: vendor/bin/rector process --dry-run
+        if: matrix.deps == 'highest'
+      # На минимальных версиях старые сторонние пакеты дают deprecation и risky на свежем PHP —
+      # проверяем, что тесты проходят, а строгий режим оставляем для highest
+      - run: vendor/bin/phpunit ${{ matrix.deps == 'lowest' && '--do-not-fail-on-deprecation --do-not-fail-on-risky' || '' }}

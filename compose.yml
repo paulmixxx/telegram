@@ -1,0 +1,10 @@
+services:
+  php:
+    build: .
+    image: 'paulmixxx-telegram/php:cli'
+    user: '${UID:-1000}:${GID:-1000}'
+    working_dir: /app
+    volumes:
+      - '.:/app'
+    environment:
+      COMPOSER_HOME: /tmp/composer
